@@ -22,8 +22,8 @@ def readUrl():
 
 serverUrl = readUrl()
 
-#serialPort = "COM3" #arduino fisico
-serialPort = "socket://127.0.0.1:7778" #simulador
+serialPort = "COM3" #arduino fisico
+#serialPort = "socket://127.0.0.1:7778" #simulador
 baudRate = 9600
 
 gameTimeout = 20.0    # segundos sin RESULT antes de dar la partida por perdida
