@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section>
+  <h2 class="seccion">Global</h2>
+  <div class="metricas">
+    <div class="metrica"><span>Juegos globales</span><strong id="g-juegos">—</strong><small id="g-tiros">&nbsp;</small></div>
+    <div class="metrica"><span>Promedio global</span><strong id="g-promedio">—</strong><small id="g-mejor">&nbsp;</small></div>
+    <div class="metrica"><span>Desviación estándar</span><strong id="g-desviacion">—</strong><small>de los tiempos de reacción</small></div>
+  </div>
+</section>
+
+<section class="tarjeta juego">
+  <div>
+    <p class="nota">Sesión más reciente</p>
+    <h1 id="s-usuario">Todavía no hay sesiones</h1>
+    <p class="nota" id="s-fechas">Inicia sesión desde el puente para empezar a jugar.</p>
+  </div>
+  <div class="estado" id="s-estado"></div>
+</section>
+
+<section id="bloque-sesion" hidden>
+  <div class="metricas">
+    <div class="metrica"><span>Partidas</span><strong id="s-juegos">—</strong><small id="s-juegos-cuenta">&nbsp;</small></div>
+    <div class="metrica"><span>Promedio</span><strong id="s-promedio">—</strong><small id="s-promedio-cuenta">&nbsp;</small></div>
+    <div class="metrica"><span>Mejor tiempo</span><strong id="s-mejor">—</strong><small id="s-mejor-cuenta">&nbsp;</small></div>
+    <div class="metrica"><span>Palos atrapados</span><strong id="s-porcentaje">—</strong><small id="s-atrapados">&nbsp;</small></div>
+  </div>
+
+  <section class="tarjeta" id="tarjeta-grafica">
+    <h2>Promedio por partida</h2>
+    <div class="grafica"><canvas id="grafica"></canvas></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Partidas de esta sesión</h2>
+    <div class="tabla">
+      <table>
+        <thead><tr><th>#</th><th>1.º en caer</th><th>2.º en caer</th><th>3.º en caer</th><th>Promedio</th></tr></thead>
+        <tbody id="s-partidas"></tbody>
+      </table>
+    </div>
+    <p class="nota" id="s-sin-partidas" hidden>Todavía no hay partidas en esta sesión.</p>
+  </section>
+</section>
+
+<section class="tarjeta">
+  <h2>Ranking</h2>
+  <div class="tabla">
+    <table>
+      <thead><tr><th>Lugar</th><th>Jugador</th><th>Promedio</th><th>Mejor</th><th>Atrapados</th></tr></thead>
+      <tbody id="ranking"></tbody>
+    </table>
+  </div>
+  <p class="nota">Se ordena por tiempo promedio. Aparecen los jugadores con al menos 3 palos atrapados.</p>
+</section>
+
+<p class="nota" id="conexion"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+  // cada cuanto se actualiza el tablero (ms)
+  const INTERVALO = 2000;
+
+  const $ = (id) => document.getElementById(id);
+  const ms = (v) => (v === null || v === undefined) ? '—' : `${v} ms`;
+  const pct = (v) => (v === null || v === undefined) ? '—' : `${v}%`;
+
+  function celda(texto, clase) {
+    const td = document.createElement('td');
+    td.textContent = texto;
+    if (clase) td.className = clase;
+    return td;
+  }
+
+  const grafica = (typeof Chart === 'undefined') ? null : new Chart($('grafica'), {
+    type: 'line',
+    data: { labels: [], datasets: [{
+      label: 'Promedio (ms)', data: [],
+      borderColor: '#2f6fdb', backgroundColor: '#2f6fdb', tension: 0.25, spanGaps: true,
+    }] },
+    options: {
+      animation: false,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'ms' } } },
+    },
+  });
+
+  if (!grafica) $('tarjeta-grafica').hidden = true;
+
+  function pintarGlobales(g) {
+    $('g-juegos').textContent = g.juegos;
+    $('g-tiros').textContent = `${g.atrapados} de ${g.tiros} palos atrapados`;
+    $('g-promedio').textContent = ms(g.promedio);
+    $('g-mejor').textContent = g.mejor === null ? ' ' : `mejor: ${g.mejor} ms`;
+    $('g-desviacion').textContent = g.desviacion === null ? '—' : `± ${g.desviacion} ms`;
+  }
+
+  function pintarSesion(s) {
+    if (!s) return;
+    $('bloque-sesion').hidden = false;
+    $('s-usuario').textContent = s.uName;
+    $('s-fechas').textContent = s.eDate
+      ? `Sesión del ${s.sDate} al ${s.eDate} (UTC)`
+      : `Sesión iniciada el ${s.sDate} (UTC)`;
+
+    const estado = $('s-estado');
+    const textos = { jugando: 'Jugando ahora…', esperando: 'Sesión abierta', cerrada: 'Sesión cerrada' };
+    estado.textContent = textos[s.state] || s.state;
+    estado.className = `estado ${s.state}`;
+
+    const r = s.resumen, c = s.cuenta;
+    $('s-juegos').textContent = r.juegos;
+    $('s-juegos-cuenta').textContent = `${c.juegos} en total con esta cuenta`;
+    $('s-promedio').textContent = ms(r.promedio);
+    $('s-promedio-cuenta').textContent = `${ms(c.promedio)} en total`;
+    $('s-mejor').textContent = ms(r.mejor);
+    $('s-mejor-cuenta').textContent = `${ms(c.mejor)} en total`;
+    $('s-porcentaje').textContent = pct(r.porcentaje);
+    $('s-atrapados').textContent = `${r.atrapados} de ${r.tiros}`;
+
+    const cuerpo = $('s-partidas');
+    cuerpo.replaceChildren();
+    for (const p of s.partidas) {
+      const tr = document.createElement('tr');
+      tr.append(celda(p.gID));
+      for (const t of [p.t1, p.t2, p.t3]) tr.append(celda(t === null ? 'cayó' : `${t} ms`, t === null ? 'cayo' : ''));
+      tr.append(celda(ms(p.avg)));
+      cuerpo.append(tr);
+    }
+    $('s-sin-partidas').hidden = s.partidas.length > 0;
+
+    if (!grafica) return;
+    const cronologico = [...s.partidas].reverse();
+    grafica.data.labels = cronologico.map(p => `#${p.gID}`);
+    grafica.data.datasets[0].data = cronologico.map(p => p.avg);
+    grafica.update();
+  }
+
+  function pintarRanking(ranking, actual) {
+    const cuerpo = $('ranking');
+    cuerpo.replaceChildren();
+    ranking.forEach((r, i) => {
+      const tr = document.createElement('tr');
+      if (r.uName === actual) tr.className = 'yo';
+      tr.append(celda(i + 1), celda(r.uName), celda(ms(r.promedio)), celda(ms(r.mejor)), celda(pct(r.porcentaje)));
+      cuerpo.append(tr);
+    });
+  }
+
+  async function actualizar() {
+    try {
+      const res = await fetch('{{ url_for("getStats") }}');
+      const datos = await res.json();
+      if (!res.ok) throw new Error(datos.mensaje);
+      pintarGlobales(datos.globales);
+      pintarSesion(datos.sesion);
+      pintarRanking(datos.ranking, datos.sesion && datos.sesion.uName);
+      $('conexion').textContent = `Actualizado: ${new Date().toLocaleTimeString()}`;
+    } catch (e) {
+      $('conexion').textContent = `Sin conexión con el servidor (${e.message}). Reintentando…`;
+    }
+  }
+
+  actualizar();
+  setInterval(actualizar, INTERVALO);
+</script>
+{% endblock %}

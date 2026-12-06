@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Base de datos · Reflejos con palos{% endblock %}
+{% block contenido %}
+<section class="tarjeta juego">
+  <div>
+    <h1>Base de datos</h1>
+    <p class="nota">Contenido actual de <code>palos.db</code>. Se actualiza solo cada 3 segundos.</p>
+  </div>
+  <a class="boton secundario" href="{{ url_for('dashboard') }}">Volver al tablero</a>
+</section>
+
+{% for tableName, t in tables.items() %}
+<section class="tarjeta">
+  <h2><code>{{ tableName }}</code> <span class="nota">· {{ t.total }} fila{{ '' if t.total == 1 else 's' }}{% if t.total > maxRows %}, se muestran las últimas {{ maxRows }}{% endif %}</span></h2>
+  {% if t.filas %}
+  <div class="tabla">
+    <table>
+      <thead><tr>{% for c in t.columnas %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for fila in t.filas %}
+        <tr>{% for valor in fila %}<td class="{{ 'nulo' if valor is none }}">{{ 'NULL' if valor is none else valor }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="nota">Vacía.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<script>
+  setTimeout(() => location.reload(), 3000);
+</script>
+{% endblock %}

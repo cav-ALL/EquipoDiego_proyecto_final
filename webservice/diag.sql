@@ -1,0 +1,33 @@
+CREATE TABLE IF NOT EXISTS user (
+  uID   INTEGER PRIMARY KEY AUTOINCREMENT,
+  uName TEXT NOT NULL UNIQUE,
+  uPass TEXT NOT NULL,
+  cDate TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS session (
+  sID   INTEGER PRIMARY KEY AUTOINCREMENT,
+  uID   INTEGER NOT NULL REFERENCES user(uID),
+  sDate TEXT NOT NULL DEFAULT (datetime('now')),
+  eDate TEXT,
+  state TEXT NOT NULL DEFAULT 'esperando'
+        CHECK (state IN ('esperando', 'jugando', 'cerrada'))
+);
+
+CREATE TABLE IF NOT EXISTS game (
+  gID INTEGER PRIMARY KEY AUTOINCREMENT,
+  sID INTEGER NOT NULL REFERENCES session(sID),
+  t1  INTEGER CHECK (t1 IS NULL OR t1 >= 0),
+  t2  INTEGER CHECK (t2 IS NULL OR t2 >= 0),
+  t3  INTEGER CHECK (t3 IS NULL OR t3 >= 0)
+);
+
+CREATE VIEW IF NOT EXISTS stick_time AS
+  SELECT gID, sID, 1 AS stick, t1 AS t FROM game
+  UNION ALL
+  SELECT gID, sID, 2, t2 FROM game
+  UNION ALL
+  SELECT gID, sID, 3, t3 FROM game;
+
+CREATE INDEX IF NOT EXISTS idx_session_uID ON session(uID);
+CREATE INDEX IF NOT EXISTS idx_game_sID    ON game(sID);
